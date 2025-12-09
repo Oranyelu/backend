@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  avatarUrl    String?  @map("avatar_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  organizations OrganizationMember[]
+  transactions Transaction[]
+  posts        Post[]
+}
+
+model Organization {
+  id            String   @id @default(uuid())
+  name          String
+  slug          String   @unique
+  logoUrl       String?  @map("logo_url")
+  walletBalance Decimal  @default(0) @map("wallet_balance")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  members      OrganizationMember[]
+  transactions Transaction[]
+  posts        Post[]
+  dues         Due[]
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model OrganizationMember {
+  id             String           @id @default(uuid())
+  userId         String           @map("user_id")
+  organizationId String           @map("organization_id")
+  role           OrganizationRole
+  status         MemberStatus
+  
+  user           User             @relation(fields: [userId], references: [id])
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId])
+}
+
+enum TransactionType {
+  DUE
+  DONATION
+  FINE
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model Transaction {
+  id             String            @id @default(uuid())
+  organizationId String            @map("organization_id")
+  userId         String            @map("user_id")
+  amount         Decimal
+  type           TransactionType
+  status         TransactionStatus
+  referenceCode  String            @map("reference_code")
+
+  organization   Organization      @relation(fields: [organizationId], references: [id])
+  user           User              @relation(fields: [userId], references: [id])
+}
+
+model Post {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  authorId       String   @map("author_id")
+  title          String
+  content        String
+  attachments    Json?    // JSON array
+  isPinned       Boolean  @default(false) @map("is_pinned")
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  author         User         @relation(fields: [authorId], references: [id])
+}
+
+model Due {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  title          String
+  amount         Decimal
+  deadline       DateTime?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
